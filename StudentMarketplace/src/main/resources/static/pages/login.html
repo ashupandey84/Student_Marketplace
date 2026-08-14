@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Student Marketplace</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body data-page="login">
+    <header id="site-header"></header>
+
+    <main class="page-shell">
+        <div class="container auth-container">
+            <div class="auth-layout">
+                <section class="auth-showcase">
+                    <span class="eyebrow">Welcome back</span>
+                    <h1 class="spacer-top">Log in to keep buying and selling on campus</h1>
+                    <p class="spacer-top">Your listings, conversations, and seller profile stay connected through the same backend flows. This refresh only improves the experience around them.</p>
+                    <div class="auth-points">
+                        <div class="auth-point">Browse recent listings with cleaner filtering and product cards.</div>
+                        <div class="auth-point">Message sellers directly from product detail pages.</div>
+                        <div class="auth-point">Manage listings and profile settings from a unified dashboard.</div>
+                    </div>
+                </section>
+
+                <section class="auth-card">
+                    <h2 class="auth-title">Sign In</h2>
+                    <p class="auth-subtitle">Use your student marketplace account to continue.</p>
+                    <form id="loginForm">
+                        <div class="form-group">
+                            <label for="email">Email</label>
+                            <input type="email" id="email" name="email" placeholder="your.email@college.edu" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="password">Password</label>
+                            <input type="password" id="password" name="password" placeholder="Enter your password" required>
+                        </div>
+                        <div class="auth-actions">
+                            <button type="submit" class="btn btn-primary" id="loginButton">Sign In</button>
+                        </div>
+                    </form>
+                    <div class="auth-link spacer-top">
+                        New here? <a href="/pages/register.html">Create an account</a>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script>
+        document.getElementById("loginForm").addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const button = document.getElementById("loginButton");
+            UI.setButtonLoading(button, true, "Signing in...");
+
+            try {
+                await Auth.login(
+                    document.getElementById("email").value.trim(),
+                    document.getElementById("password").value
+                );
+            } catch (error) {
+                UI.showAlert(error.message || "Login failed.", "error");
+            } finally {
+                UI.setButtonLoading(button, false);
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Marketplace</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body data-page="home">
+    <header id="site-header"></header>
+
+    <main class="page-shell">
+        <div class="container">
+            <section class="hero-shell">
+                <div class="hero-grid">
+                    <div>
+                        <span class="eyebrow">Student-first marketplace</span>
+                        <h1 class="spacer-top">Buy &amp; Sell Smarter on Campus</h1>
+                        <p class="spacer-top">Discover trusted student listings, compare prices fast, and connect with sellers without leaving the platform. Built for campus life, from textbooks to tech and room essentials.</p>
+                        <div class="hero-actions spacer-top">
+                            <a class="btn btn-primary" href="#marketplace">Browse Products</a>
+                            <a class="btn btn-secondary" href="/pages/add-product.html">Sell Your Product</a>
+                        </div>
+                        <form id="heroSearchForm" class="search-panel spacer-top">
+                            <div class="card-header">Search the marketplace</div>
+                            <div class="filter-grid">
+                                <div class="form-group">
+                                    <label for="searchInput">Keyword</label>
+                                    <div class="search-input-wrap">
+                                        <span class="search-icon">&#8981;</span>
+                                        <input type="search" id="searchInput" class="search-input" placeholder="Search by item, brand, or use case">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="categoryFilter">Category</label>
+                                    <select id="categoryFilter">
+                                        <option value="">All categories</option>
+                                        <option value="books">Books</option>
+                                        <option value="gadgets">Gadgets</option>
+                                        <option value="electronics">Electronics</option>
+                                        <option value="furniture">Furniture</option>
+                                        <option value="clothing">Clothing</option>
+                                        <option value="sports">Sports</option>
+                                        <option value="other">Other</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="filter-actions">
+                                <button type="submit" class="btn btn-primary">Search Products</button>
+                                <button type="button" class="btn btn-secondary" onclick="resetFilters()">Reset</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <aside class="stats-card">
+                        <span class="eyebrow">Why students use it</span>
+                        <div class="stats-grid spacer-top">
+                            <div>
+                                <div class="stat-value" id="statProducts">0</div>
+                                <div class="stat-label">Active listings</div>
+                            </div>
+                            <div>
+                                <div class="stat-value">24/7</div>
+                                <div class="stat-label">Instant browsing</div>
+                            </div>
+                            <div>
+                                <div class="stat-value">1</div>
+                                <div class="stat-label">Integrated message flow</div>
+                            </div>
+                            <div>
+                                <div class="stat-value">100%</div>
+                                <div class="stat-label">Responsive layout</div>
+                            </div>
+                        </div>
+                        <p class="spacer-top muted-text">Create a listing in minutes, reach nearby students quickly, and keep every product conversation in one place.</p>
+                    </aside>
+                </div>
+            </section>
+
+            <section id="categories" class="spacer-top">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">Popular categories</span>
+                        <h2 class="spacer-top">Everything students actually need</h2>
+                    </div>
+                    <p>Focused inventory for campus life, with categories that match how students browse and budget.</p>
+                </div>
+                <div class="categories-grid">
+                    <article class="category-card">
+                        <div class="category-icon">BK</div>
+                        <h3>Books</h3>
+                        <p>Textbooks, notes, exam prep, and reference material.</p>
+                    </article>
+                    <article class="category-card">
+                        <div class="category-icon">EL</div>
+                        <h3>Electronics</h3>
+                        <p>Laptops, headphones, calculators, and everyday gadgets.</p>
+                    </article>
+                    <article class="category-card">
+                        <div class="category-icon">FR</div>
+                        <h3>Furniture</h3>
+                        <p>Desks, chairs, lamps, storage, and room setup essentials.</p>
+                    </article>
+                    <article class="category-card">
+                        <div class="category-icon">CE</div>
+                        <h3>Campus Essentials</h3>
+                        <p>Bags, sports gear, clothing, and useful student extras.</p>
+                    </article>
+                </div>
+            </section>
+
+            <section id="marketplace" class="spacer-top">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">Featured listings</span>
+                        <h2 class="spacer-top">Fresh products from your campus community</h2>
+                    </div>
+                    <p>Browse recent listings with a denser grid, smaller cards, and cleaner product summaries.</p>
+                </div>
+                <div class="toolbar">
+                    <div class="toolbar-meta" id="resultsSummary">Loading marketplace listings...</div>
+                    <div class="button-row">
+                        <button class="btn btn-secondary" type="button" onclick="loadProducts()">Refresh</button>
+                    </div>
+                </div>
+                <div id="productsContainer" class="spacer-top"></div>
+            </section>
+
+            <section class="spacer-top">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">How it works</span>
+                        <h2 class="spacer-top">Simple flow, better marketplace experience</h2>
+                    </div>
+                    <p>The existing backend remains intact, while the product discovery experience is more compact and easier to use across desktop and mobile.</p>
+                </div>
+                <div class="how-grid">
+                    <article class="how-card">
+                        <div class="how-icon">1</div>
+                        <h3>Create your listing</h3>
+                        <p>Upload images, add pricing, and describe the item clearly with category and condition.</p>
+                    </article>
+                    <article class="how-card">
+                        <div class="how-icon">2</div>
+                        <h3>Browse with confidence</h3>
+                        <p>Use search, categories, and price filters to narrow down relevant products quickly.</p>
+                    </article>
+                    <article class="how-card">
+                        <div class="how-icon">3</div>
+                        <h3>Connect or purchase</h3>
+                        <p>Message sellers or complete a purchase directly when the product is available.</p>
+                    </article>
+                </div>
+            </section>
+
+            <section class="cta-panel spacer-top">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">Ready to start?</span>
+                        <h2 class="spacer-top">Turn unused items into easy campus wins</h2>
+                    </div>
+                    <p>List textbooks after exams, clear out your room setup, or find affordable essentials from other students nearby.</p>
+                </div>
+                <div class="button-row">
+                    <a class="btn btn-primary" href="/pages/add-product.html">Sell a Product</a>
+                    <a class="btn btn-secondary" href="/pages/register.html">Create an Account</a>
+                </div>
+            </section>
+
+            <footer class="footer">
+                <div class="footer-shell">
+                    <div>
+                        <strong>Student Marketplace</strong>
+                        <p class="muted-text">Professional campus buying and selling, designed to feel like a real product.</p>
+                    </div>
+                    <div class="muted-text">Browse. List. Message. Repeat.</div>
+                </div>
+            </footer>
+        </div>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script>
+        const state = {
+            allProducts: [],
+            currentProducts: []
+        };
+
+        function formatCurrency(value) {
+            return `Rs ${Number(value || 0).toFixed(2)}`;
+        }
+
+        function getQueryParam(name) {
+            return new URLSearchParams(window.location.search).get(name) || "";
+        }
+
+        function getPrimaryImageUrl(product) {
+            return UI.getPrimaryImageUrl(product.imageUrls);
+        }
+
+        function canCurrentUserPurchase(product) {
+            return TokenManager.isAuthenticated() && TokenManager.getUserId() !== product.sellerId && product.status === "available";
+        }
+
+        function buildProductCard(product) {
+            return `
+                <article class="product-card">
+                    <div class="product-media">
+                        <img src="${getPrimaryImageUrl(product)}" alt="${product.title}" class="product-image">
+                    </div>
+                    <div class="product-info">
+                        <div class="meta-pills">
+                            <span class="product-category">${product.category || "Other"}</span>
+                            <span class="condition-badge">${product.condition || "Used"}</span>
+                        </div>
+                        <h3 class="product-title clamp-2">${product.title}</h3>
+                        <div class="product-price">${formatCurrency(product.price)}</div>
+                        <div class="product-seller">Seller: ${product.sellerName || "Unknown seller"}${product.location ? ` &middot; ${product.location}` : ""}</div>
+                        <div class="button-row">
+                            <button class="btn btn-primary" type="button" onclick="viewProduct('${product.id}')">View Details</button>
+                            ${canCurrentUserPurchase(product) ? `<button class="btn btn-secondary" type="button" onclick="purchaseProduct('${product.id}')">Buy Now</button>` : ""}
+                        </div>
+                    </div>
+                </article>
+            `;
+        }
+
+        function displayProducts(products) {
+            const container = document.getElementById("productsContainer");
+            const summary = document.getElementById("resultsSummary");
+            state.currentProducts = products;
+
+            if (!products.length) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <h3>No products found</h3>
+                        <p>Try another keyword or reset your filters to see more listings.</p>
+                        <button class="btn btn-secondary" type="button" onclick="resetFilters()">Reset Filters</button>
+                    </div>
+                `;
+                summary.textContent = "0 products match the current filters";
+                return;
+            }
+
+            container.innerHTML = `<div class="products-grid">${products.map(buildProductCard).join("")}</div>`;
+            summary.textContent = `${products.length} product${products.length === 1 ? "" : "s"} available right now`;
+        }
+
+        function viewProduct(productId) {
+            window.location.href = `/pages/product-detail.html?id=${productId}`;
+        }
+
+        async function purchaseProduct(productId) {
+            if (!TokenManager.isAuthenticated()) {
+                UI.showAlert("Please log in to purchase products.", "info");
+                setTimeout(() => UI.redirectTo("/pages/login.html"), 800);
+                return;
+            }
+
+            const product = state.allProducts.find((item) => item.id === productId);
+            if (product && TokenManager.getUserId() === product.sellerId) {
+                UI.showAlert("You cannot purchase your own product.", "error");
+                return;
+            }
+
+            try {
+                await API.post(`/products/${productId}/purchase`, {});
+                UI.showAlert("Purchase completed successfully.", "success");
+                await loadProducts();
+            } catch (error) {
+                UI.showAlert(error.message || "Failed to purchase product.", "error");
+            }
+        }
+
+        async function loadProducts() {
+            const container = document.getElementById("productsContainer");
+            UI.showSkeletonGrid(container, 8);
+
+            try {
+                const response = await API.get("/products?page=0&size=16&sortBy=createdAt&direction=DESC");
+                const products = response.content || response || [];
+                state.allProducts = products;
+                document.getElementById("statProducts").textContent = String(products.length);
+                applyFilters(false);
+            } catch (error) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <h3>Unable to load products</h3>
+                        <p>${error.message || "Please try again in a moment."}</p>
+                        <button class="btn btn-secondary" type="button" onclick="loadProducts()">Try Again</button>
+                    </div>
+                `;
+            }
+        }
+
+        function applyFilters(scrollIntoView = true) {
+            const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
+            const category = document.getElementById("categoryFilter").value;
+
+            const filtered = state.allProducts.filter((product) => {
+                const haystack = `${product.title || ""} ${product.description || ""}`.toLowerCase();
+                const keywordMatch = !keyword || haystack.includes(keyword);
+                const categoryMatch = !category || product.category === category;
+                return keywordMatch && categoryMatch;
+            });
+
+            displayProducts(filtered);
+            if (scrollIntoView) {
+                document.getElementById("marketplace").scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+        }
+
+        function resetFilters() {
+            document.getElementById("searchInput").value = "";
+            document.getElementById("categoryFilter").value = "";
+            displayProducts(state.allProducts);
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const initialQuery = getQueryParam("q");
+            if (initialQuery) {
+                document.getElementById("searchInput").value = initialQuery;
+            }
+
+            document.getElementById("heroSearchForm").addEventListener("submit", (event) => {
+                event.preventDefault();
+                applyFilters();
+            });
+
+            loadProducts();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Listings - Student Marketplace</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body data-page="listings">
+    <header id="site-header"></header>
+
+    <main class="page-shell">
+        <div class="container">
+            <div class="page-header">
+                <div>
+                    <span class="eyebrow">Seller dashboard</span>
+                    <h1 class="spacer-top">Manage Your Listings</h1>
+                    <p class="spacer-top">Track active products, review sold items, and keep your campus inventory up to date without leaving the page.</p>
+                </div>
+                <a href="/pages/add-product.html" class="btn btn-success">+ Add New Product</a>
+            </div>
+
+            <section class="search-panel">
+                <div class="toolbar">
+                    <div>
+                        <div class="card-header">Listings overview</div>
+                        <div class="toolbar-meta">Filter inventory by status and search by product title.</div>
+                    </div>
+                    <div class="listings-tabs">
+                        <button class="tab-btn active" data-filter="available" type="button" onclick="filterListings('available', this)">Active (0)</button>
+                        <button class="tab-btn" data-filter="sold" type="button" onclick="filterListings('sold', this)">Sold (0)</button>
+                        <button class="tab-btn" data-filter="all" type="button" onclick="filterListings('all', this)">All (0)</button>
+                    </div>
+                </div>
+                <div class="filter-grid">
+                    <div class="form-group">
+                        <label for="listingSearch">Search listings</label>
+                        <div class="search-input-wrap">
+                            <span class="search-icon">⌕</span>
+                            <input type="search" id="listingSearch" class="search-input" placeholder="Search by title or category">
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <div id="listingsContainer" class="spacer-top">
+                <div class="empty-state">
+                    <p>Loading your listings...</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="editModal" class="message-modal">
+            <div class="message-modal-card">
+                <div class="card-header">Edit Product Listing</div>
+                <form id="editForm">
+                    <input type="hidden" id="editProductId">
+                    <div class="form-group">
+                        <label for="editTitle">Title</label>
+                        <input type="text" id="editTitle" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="editDescription">Description</label>
+                        <textarea id="editDescription" required></textarea>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="editPrice">Price (Rs)</label>
+                            <input type="number" id="editPrice" step="0.01" min="0" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="editCategory">Category</label>
+                            <select id="editCategory" required>
+                                <option value="books">Books</option>
+                                <option value="gadgets">Gadgets</option>
+                                <option value="electronics">Electronics</option>
+                                <option value="furniture">Furniture</option>
+                                <option value="clothing">Clothing</option>
+                                <option value="sports">Sports</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="editCondition">Condition</label>
+                            <select id="editCondition" required>
+                                <option value="new">New</option>
+                                <option value="like-new">Like New</option>
+                                <option value="used">Used</option>
+                                <option value="refurbished">Refurbished</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="editLocation">Location</label>
+                            <input type="text" id="editLocation" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="editImageUrls">Image URLs</label>
+                        <input type="text" id="editImageUrls" placeholder="Comma-separated image URLs">
+                    </div>
+                    <div class="form-group">
+                        <label class="checkbox-field">
+                            <input type="checkbox" id="editNegotiable">
+                            <span>Price is negotiable</span>
+                        </label>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-secondary" onclick="closeEditModal()">Cancel</button>
+                        <button type="submit" class="btn btn-primary" id="saveListingButton">Save Changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script>
+        let allListings = [];
+        let currentFilter = "available";
+
+        function formatCurrency(value) {
+            return `Rs ${Number(value || 0).toFixed(2)}`;
+        }
+
+        function formatDate(date) {
+            return date ? new Date(date).toLocaleDateString() : "N/A";
+        }
+
+        function normalizeCondition(value) {
+            return value ? value.replace(/-/g, " ") : "N/A";
+        }
+
+        function updateCounts() {
+            const availableCount = allListings.filter((product) => product.status === "available").length;
+            const soldCount = allListings.filter((product) => product.status === "sold").length;
+
+            document.querySelector('[data-filter="available"]').textContent = `Active (${availableCount})`;
+            document.querySelector('[data-filter="sold"]').textContent = `Sold (${soldCount})`;
+            document.querySelector('[data-filter="all"]').textContent = `All (${allListings.length})`;
+        }
+
+        function filterListings(filter, button) {
+            currentFilter = filter;
+            document.querySelectorAll(".tab-btn").forEach((item) => item.classList.remove("active"));
+            if (button) {
+                button.classList.add("active");
+            }
+            renderListings();
+        }
+
+        function buildListingCard(product) {
+            return `
+                <article class="listing-item">
+                    <img src="${product.imageUrls?.[0] || "https://via.placeholder.com/400x400?text=No+Image"}" alt="${product.title}" class="listing-image">
+                    <div>
+                        <div class="listing-topline">
+                            <div>
+                                <h3 class="listing-title">${product.title}</h3>
+                                <p class="muted-text">${product.description || "No description available."}</p>
+                            </div>
+                            <span class="listing-status status-${product.status || "available"}">${product.status || "available"}</span>
+                        </div>
+
+                        <div class="listing-meta">
+                            <div class="meta-item">
+                                <span class="meta-label">Price</span>
+                                <span class="meta-value">${formatCurrency(product.price)}</span>
+                            </div>
+                            <div class="meta-item">
+                                <span class="meta-label">Category</span>
+                                <span class="meta-value">${product.category || "Other"}</span>
+                            </div>
+                            <div class="meta-item">
+                                <span class="meta-label">Condition</span>
+                                <span class="meta-value">${normalizeCondition(product.condition)}</span>
+                            </div>
+                        </div>
+
+                        <div class="listing-meta">
+                            <div class="meta-item">
+                                <span class="meta-label">Location</span>
+                                <span class="meta-value">${product.location || "Campus pickup"}</span>
+                            </div>
+                            <div class="meta-item">
+                                <span class="meta-label">Views</span>
+                                <span class="meta-value">${product.views || 0}</span>
+                            </div>
+                            <div class="meta-item">
+                                <span class="meta-label">Posted</span>
+                                <span class="meta-value">${formatDate(product.createdAt)}</span>
+                            </div>
+                        </div>
+
+                        <div class="listing-actions">
+                            <button class="action-btn btn-edit" type="button" onclick="editListing('${product.id}')">Edit</button>
+                            ${product.status === "available" ? `<button class="action-btn btn-mark-sold" type="button" onclick="markAsSold('${product.id}')">Mark Sold</button>` : ""}
+                            <button class="action-btn btn-delete" type="button" onclick="deleteListing('${product.id}')">Delete</button>
+                        </div>
+                    </div>
+                </article>
+            `;
+        }
+
+        function renderListings() {
+            const searchTerm = document.getElementById("listingSearch").value.trim().toLowerCase();
+            let filtered = allListings;
+
+            if (currentFilter === "available") {
+                filtered = filtered.filter((product) => product.status === "available");
+            } else if (currentFilter === "sold") {
+                filtered = filtered.filter((product) => product.status === "sold");
+            }
+
+            if (searchTerm) {
+                filtered = filtered.filter((product) => {
+                    const haystack = `${product.title || ""} ${product.category || ""}`.toLowerCase();
+                    return haystack.includes(searchTerm);
+                });
+            }
+
+            const container = document.getElementById("listingsContainer");
+            if (!filtered.length) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <h3>No ${currentFilter === "all" ? "" : currentFilter} listings found</h3>
+                        <p>Try another filter or create a new listing to start selling.</p>
+                        <a href="/pages/add-product.html" class="btn btn-primary">Create Listing</a>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(buildListingCard).join("");
+        }
+
+        async function loadListings() {
+            try {
+                UI.showSkeletonGrid(document.getElementById("listingsContainer"), 4);
+                const userId = TokenManager.getUserId();
+                allListings = await API.get(`/products/seller/${userId}`);
+                updateCounts();
+                renderListings();
+            } catch (error) {
+                document.getElementById("listingsContainer").innerHTML = `
+                    <div class="empty-state">
+                        <h3>Unable to load your listings</h3>
+                        <p>${error.message || "Please try again later."}</p>
+                        <button class="btn btn-secondary" type="button" onclick="loadListings()">Retry</button>
+                    </div>
+                `;
+            }
+        }
+
+        async function editListing(productId) {
+            const product = allListings.find((item) => item.id === productId);
+            if (!product) return;
+
+            document.getElementById("editProductId").value = product.id;
+            document.getElementById("editTitle").value = product.title || "";
+            document.getElementById("editDescription").value = product.description || "";
+            document.getElementById("editPrice").value = product.price || 0;
+            document.getElementById("editCategory").value = product.category || "other";
+            document.getElementById("editCondition").value = product.condition || "used";
+            document.getElementById("editLocation").value = product.location || "";
+            document.getElementById("editImageUrls").value = product.imageUrls?.join(", ") || "";
+            document.getElementById("editNegotiable").checked = !!product.negotiable;
+            document.getElementById("editModal").style.display = "flex";
+        }
+
+        function closeEditModal() {
+            document.getElementById("editModal").style.display = "none";
+        }
+
+        async function markAsSold(productId) {
+            if (!confirm("Mark this product as sold?")) {
+                return;
+            }
+
+            try {
+                await API.put(`/products/${productId}/sold`, {});
+                UI.showAlert("Product marked as sold.", "success");
+                await loadListings();
+            } catch (error) {
+                UI.showAlert(error.message || "Failed to mark listing as sold.", "error");
+            }
+        }
+
+        async function deleteListing(productId) {
+            if (!confirm("Delete this listing? This action cannot be undone.")) {
+                return;
+            }
+
+            try {
+                await API.delete(`/products/${productId}`);
+                UI.showAlert("Listing deleted.", "success");
+                await loadListings();
+            } catch (error) {
+                UI.showAlert(error.message || "Failed to delete listing.", "error");
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            if (!TokenManager.isAuthenticated()) {
+                UI.redirectTo("/pages/login.html");
+                return;
+            }
+
+            document.getElementById("listingSearch").addEventListener("input", renderListings);
+
+            document.getElementById("editForm").addEventListener("submit", async (event) => {
+                event.preventDefault();
+                const button = document.getElementById("saveListingButton");
+                UI.setButtonLoading(button, true, "Saving...");
+
+                const imageUrls = document.getElementById("editImageUrls").value
+                    .split(",")
+                    .map((url) => url.trim())
+                    .filter(Boolean);
+
+                const payload = {
+                    title: document.getElementById("editTitle").value,
+                    description: document.getElementById("editDescription").value,
+                    price: parseFloat(document.getElementById("editPrice").value),
+                    category: document.getElementById("editCategory").value,
+                    condition: document.getElementById("editCondition").value,
+                    location: document.getElementById("editLocation").value,
+                    imageUrls: imageUrls.length ? imageUrls : ["https://via.placeholder.com/400x400?text=No+Image"],
+                    negotiable: document.getElementById("editNegotiable").checked
+                };
+
+                try {
+                    await API.put(`/products/${document.getElementById("editProductId").value}`, payload);
+                    UI.showAlert("Listing updated successfully.", "success");
+                    closeEditModal();
+                    await loadListings();
+                } catch (error) {
+                    UI.showAlert(error.message || "Failed to update listing.", "error");
+                } finally {
+                    UI.setButtonLoading(button, false);
+                }
+            });
+
+            loadListings();
+        });
+    </script>
+</body>
+</html>
