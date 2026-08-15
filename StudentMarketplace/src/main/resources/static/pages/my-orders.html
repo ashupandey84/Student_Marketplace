@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Orders - Student Marketplace</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body data-page="orders">
+    <header id="site-header"></header>
+
+    <main class="page-shell">
+        <div class="container">
+            <div class="page-header">
+                <div>
+                    <span class="eyebrow">Purchase history</span>
+                    <h1 class="spacer-top">My Orders</h1>
+                    <p class="spacer-top">Track every order you have made and confirm payment status securely from the backend.</p>
+                </div>
+            </div>
+
+            <section class="surface-panel">
+                <div id="ordersContainer" class="spacer-top">
+                    <div class="loading">Loading your orders...</div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script>
+        function formatCurrency(value) {
+            return `Rs ${Number(value || 0).toFixed(2)}`;
+        }
+
+        function formatDate(value) {
+            if (!value) return "N/A";
+            return new Date(value).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+        }
+
+        function renderOrders(orders) {
+            const container = document.getElementById("ordersContainer");
+            if (!orders || !orders.length) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <h3>No orders yet</h3>
+                        <p>Your completed purchases will appear here.</p>
+                        <a href="/" class="btn btn-primary">Browse Marketplace</a>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = orders.map((order) => `
+                <article class="listing-item">
+                    <img src="${order.productImageUrl || "https://via.placeholder.com/400x400?text=No+Image"}" alt="${order.productName || "Order item"}" class="listing-image">
+                    <div>
+                        <div class="listing-topline">
+                            <div>
+                                <h3 class="listing-title">${order.productName || "Product"}</h3>
+                                <p class="muted-text">Seller: ${order.sellerName || "Unknown seller"}</p>
+                            </div>
+                            <span class="listing-status status-${(order.orderStatus || "pending").toLowerCase()}">${(order.orderStatus || "PENDING")}</span>
+                        </div>
+                        <div class="listing-meta">
+                            <div class="meta-item"><span class="meta-label">Price</span><span class="meta-value">${formatCurrency(order.amount)}</span></div>
+                            <div class="meta-item"><span class="meta-label">Payment</span><span class="meta-value">${order.paymentStatus || "CREATED"}</span></div>
+                            <div class="meta-item"><span class="meta-label">Date</span><span class="meta-value">${formatDate(order.createdAt)}</span></div>
+                        </div>
+                        <div class="listing-meta">
+                            <div class="meta-item"><span class="meta-label">Order ID</span><span class="meta-value">${order.id || "-"}</span></div>
+                            <div class="meta-item"><span class="meta-label">Payment ID</span><span class="meta-value">${order.razorpayPaymentId || "-"}</span></div>
+                            <div class="meta-item"><span class="meta-label">Currency</span><span class="meta-value">${order.currency || "INR"}</span></div>
+                        </div>
+                    </div>
+                </article>
+            `).join("");
+        }
+
+        async function loadOrders() {
+            try {
+                const orders = await API.get("/payments/orders");
+                renderOrders(orders);
+            } catch (error) {
+                document.getElementById("ordersContainer").innerHTML = `
+                    <div class="empty-state">
+                        <h3>Unable to load orders</h3>
+                        <p>${error.message || "Please try again later."}</p>
+                    </div>
+                `;
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            UI.renderHeader();
+            loadOrders();
+        });
+    </script>
+</body>
+</html>

@@ -59,7 +59,8 @@ public class SecurityConfig {
             }))
             .authorizeHttpRequests(authz -> authz
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/auth/verify").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/products/my-listings").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/*", "/api/products/search", "/api/products/category/**", "/api/products/price-range", "/api/products/seller/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/css/**", "/js/**", "/pages/**", "/uploads/**").permitAll()
                 .requestMatchers("/favicon.ico", "/error").permitAll()
                 .requestMatchers("/api/**").authenticated()

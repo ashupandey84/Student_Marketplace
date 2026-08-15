@@ -138,7 +138,6 @@ public class ProductService {
             throw new IllegalArgumentException("This product is no longer available for purchase.");
         }
 
-        markProductSold(product);
         return product;
     }
 

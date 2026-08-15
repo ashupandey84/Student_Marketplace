@@ -53,23 +53,23 @@
                     </div>
 
                     <aside class="stats-card">
-                        <span class="eyebrow">Why students use it</span>
-                        <div class="stats-grid spacer-top">
+                        <span class="eyebrow">Community stats</span>
+                        <div class="stats-grid spacer-top" id="statsGrid">
                             <div>
-                                <div class="stat-value" id="statProducts">0</div>
+                                <div class="stat-value">—</div>
                                 <div class="stat-label">Active listings</div>
                             </div>
                             <div>
-                                <div class="stat-value">24/7</div>
-                                <div class="stat-label">Instant browsing</div>
+                                <div class="stat-value">—</div>
+                                <div class="stat-label">Registered students</div>
                             </div>
                             <div>
-                                <div class="stat-value">1</div>
-                                <div class="stat-label">Integrated message flow</div>
+                                <div class="stat-value">—</div>
+                                <div class="stat-label">Products sold</div>
                             </div>
                             <div>
-                                <div class="stat-value">100%</div>
-                                <div class="stat-label">Responsive layout</div>
+                                <div class="stat-value">—</div>
+                                <div class="stat-label">Categories</div>
                             </div>
                         </div>
                         <p class="spacer-top muted-text">Create a listing in minutes, reach nearby students quickly, and keep every product conversation in one place.</p>
@@ -179,6 +179,7 @@
         </div>
     </main>
 
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     <script src="/js/api.js"></script>
     <script>
         const state = {
@@ -258,17 +259,102 @@
             }
 
             const product = state.allProducts.find((item) => item.id === productId);
-            if (product && TokenManager.getUserId() === product.sellerId) {
+            if (!product) {
+                UI.showAlert("Product details could not be loaded.", "error");
+                return;
+            }
+
+            if (TokenManager.getUserId() === product.sellerId) {
                 UI.showAlert("You cannot purchase your own product.", "error");
                 return;
             }
 
+            if (product.status !== "available") {
+                UI.showAlert("This product is no longer available for purchase.", "error");
+                return;
+            }
+
             try {
-                await API.post(`/products/${productId}/purchase`, {});
-                UI.showAlert("Purchase completed successfully.", "success");
-                await loadProducts();
+                const button = document.querySelector(`button[onclick="purchaseProduct('${productId}')"]`);
+                UI.setButtonLoading(button, true, "Preparing checkout...");
+                const order = await API.post("/payments/create-order", { productId });
+
+                if (!window.Razorpay) {
+                    UI.showAlert("Razorpay checkout could not be loaded. Please try again.", "error");
+                    return;
+                }
+
+                const payment = new window.Razorpay({
+                    key: order.keyId,
+                    amount: order.amount,
+                    currency: order.currency,
+                    name: "Student Marketplace",
+                    description: product.title,
+                    order_id: order.razorpayOrderId,
+                    handler: async function (response) {
+                        try {
+                            const result = await API.post("/payments/verify", {
+                                productId,
+                                razorpayOrderId: response.razorpay_order_id,
+                                razorpayPaymentId: response.razorpay_payment_id,
+                                razorpaySignature: response.razorpay_signature
+                            });
+
+                            const summary = {
+                                status: "success",
+                                message: result.message || "Payment Successful",
+                                productName: result.productName,
+                                amount: result.amount,
+                                orderId: result.orderId,
+                                paymentId: result.paymentId,
+                                sellerName: result.sellerName,
+                                orderStatus: result.orderStatus,
+                                date: new Date().toISOString()
+                            };
+                            localStorage.setItem("lastPaymentResult", JSON.stringify(summary));
+                            window.location.href = `/pages/payment-status.html?status=success&productId=${encodeURIComponent(productId)}`;
+                        } catch (error) {
+                            const failure = {
+                                status: "failed",
+                                message: error.message || "Payment verification failed.",
+                                productName: product.title,
+                                amount: product.price,
+                                orderId: order.orderId,
+                                date: new Date().toISOString()
+                            };
+                            localStorage.setItem("lastPaymentResult", JSON.stringify(failure));
+                            window.location.href = `/pages/payment-status.html?status=failed&productId=${encodeURIComponent(productId)}`;
+                        }
+                    },
+                    prefill: {
+                        name: "Student Buyer",
+                        email: "buyer@studentmarketplace.com"
+                    },
+                    theme: {
+                        color: "#2563eb"
+                    },
+                    modal: {
+                        ondismiss: function () {
+                            const cancellation = {
+                                status: "cancelled",
+                                message: "Payment Cancelled",
+                                productName: product.title,
+                                amount: product.price,
+                                orderId: order.orderId,
+                                date: new Date().toISOString()
+                            };
+                            localStorage.setItem("lastPaymentResult", JSON.stringify(cancellation));
+                            window.location.href = `/pages/payment-status.html?status=cancelled&productId=${encodeURIComponent(productId)}`;
+                        }
+                    }
+                });
+
+                payment.open();
+                UI.setButtonLoading(button, false, "Buy Now");
             } catch (error) {
                 UI.showAlert(error.message || "Failed to purchase product.", "error");
+                const button = document.querySelector(`button[onclick="purchaseProduct('${productId}')"]`);
+                UI.setButtonLoading(button, false, "Buy Now");
             }
         }
 
@@ -280,8 +366,8 @@
                 const response = await API.get("/products?page=0&size=16&sortBy=createdAt&direction=DESC");
                 const products = response.content || response || [];
                 state.allProducts = products;
-                document.getElementById("statProducts").textContent = String(products.length);
                 applyFilters(false);
+                loadStats(products);
             } catch (error) {
                 container.innerHTML = `
                     <div class="empty-state">
@@ -290,6 +376,28 @@
                         <button class="btn btn-secondary" type="button" onclick="loadProducts()">Try Again</button>
                     </div>
                 `;
+            }
+        }
+
+        async function loadStats(availableProducts) {
+            try {
+                // Get all products to count (not just page 1)
+                const productsResponse = await API.get("/products?page=0&size=1000&sortBy=createdAt");
+                const allProducts = productsResponse.content || productsResponse || [];
+                const activeListings = allProducts.filter(p => p.status === "available").length;
+                const soldProducts = allProducts.filter(p => p.status === "sold").length;
+                
+                // Get unique categories
+                const categories = new Set(allProducts.map(p => p.category || "Other").filter(Boolean)).size;
+                
+                // Update stats
+                document.querySelectorAll("#statsGrid .stat-value")[0].textContent = String(activeListings);
+                document.querySelectorAll("#statsGrid .stat-value")[1].textContent = "—"; // User count not available via API
+                document.querySelectorAll("#statsGrid .stat-value")[2].textContent = String(soldProducts);
+                document.querySelectorAll("#statsGrid .stat-value")[3].textContent = String(categories);
+            } catch (error) {
+                // If stats fail, just leave dashes
+                console.log("Could not load statistics");
             }
         }
 
@@ -330,5 +438,3 @@
             loadProducts();
         });
     </script>
-</body>
-</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Sales - Student Marketplace</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body data-page="sales">
+    <header id="site-header"></header>
+
+    <main class="page-shell">
+        <div class="container">
+            <div class="page-header">
+                <div>
+                    <span class="eyebrow">Sales dashboard</span>
+                    <h1 class="spacer-top">My Sales</h1>
+                    <p class="spacer-top">Review buyer activity, payment status, and completed transactions tied to your listings.</p>
+                </div>
+            </div>
+
+            <section class="surface-panel">
+                <div id="salesContainer" class="spacer-top">
+                    <div class="loading">Loading your sales...</div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script>
+        function formatCurrency(value) {
+            return `Rs ${Number(value || 0).toFixed(2)}`;
+        }
+
+        function formatDate(value) {
+            if (!value) return "N/A";
+            return new Date(value).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+        }
+
+        function renderSales(sales) {
+            const container = document.getElementById("salesContainer");
+            if (!sales || !sales.length) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <h3>No sales yet</h3>
+                        <p>When buyers complete payments, the sales summary will appear here.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = sales.map((sale) => `
+                <article class="listing-item">
+                    <img src="${sale.productImageUrl || "https://via.placeholder.com/400x400?text=No+Image"}" alt="${sale.productName || "Sale item"}" class="listing-image">
+                    <div>
+                        <div class="listing-topline">
+                            <div>
+                                <h3 class="listing-title">${sale.productName || "Product"}</h3>
+                                <p class="muted-text">Buyer: ${sale.buyerName || "Unknown buyer"}</p>
+                            </div>
+                            <span class="listing-status status-${(sale.orderStatus || "pending").toLowerCase()}">${sale.orderStatus || "PENDING"}</span>
+                        </div>
+                        <div class="listing-meta">
+                            <div class="meta-item"><span class="meta-label">Amount</span><span class="meta-value">${formatCurrency(sale.amount)}</span></div>
+                            <div class="meta-item"><span class="meta-label">Payment</span><span class="meta-value">${sale.paymentStatus || "CREATED"}</span></div>
+                            <div class="meta-item"><span class="meta-label">Date</span><span class="meta-value">${formatDate(sale.createdAt)}</span></div>
+                        </div>
+                        <div class="listing-meta">
+                            <div class="meta-item"><span class="meta-label">Order ID</span><span class="meta-value">${sale.id || "-"}</span></div>
+                            <div class="meta-item"><span class="meta-label">Payment ID</span><span class="meta-value">${sale.razorpayPaymentId || "-"}</span></div>
+                            <div class="meta-item"><span class="meta-label">Currency</span><span class="meta-value">${sale.currency || "INR"}</span></div>
+                        </div>
+                    </div>
+                </article>
+            `).join("");
+        }
+
+        async function loadSales() {
+            try {
+                const sales = await API.get("/payments/sales");
+                renderSales(sales);
+            } catch (error) {
+                document.getElementById("salesContainer").innerHTML = `
+                    <div class="empty-state">
+                        <h3>Unable to load sales</h3>
+                        <p>${error.message || "Please try again later."}</p>
+                    </div>
+                `;
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            UI.renderHeader();
+            loadSales();
+        });
+    </script>
+</body>
+</html>

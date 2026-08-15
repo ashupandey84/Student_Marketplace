@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment Status - Student Marketplace</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body data-page="payment-status">
+    <header id="site-header"></header>
+
+    <main class="page-shell">
+        <div class="container">
+            <div id="paymentStatusCard" class="surface-panel" style="max-width: 760px; margin: 0 auto;">
+                <div class="loading">Loading payment status...</div>
+            </div>
+        </div>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script>
+        const formatCurrency = (value) => `Rs ${Number(value || 0).toFixed(2)}`;
+        const getStatus = () => new URLSearchParams(window.location.search).get("status") || "failed";
+
+        function renderPaymentStatus() {
+            const result = JSON.parse(localStorage.getItem("lastPaymentResult") || "{}") || {};
+            const status = getStatus();
+            const finalResult = {
+                status: result.status || status,
+                message: result.message || "Payment Failed",
+                productName: result.productName || "Product",
+                amount: result.amount || 0,
+                orderId: result.orderId || "-",
+                paymentId: result.paymentId || "-",
+                sellerName: result.sellerName || "-",
+                orderStatus: result.orderStatus || "PENDING",
+                date: result.date || new Date().toISOString()
+            };
+
+            const isSuccess = finalResult.status === "success";
+            const hasOrderDetails = finalResult.orderId !== "-" || finalResult.paymentId !== "-";
+
+            document.getElementById("paymentStatusCard").innerHTML = `
+                <div class="card-header">
+                    <span class="eyebrow">${isSuccess ? "Payment confirmed" : "Payment update"}</span>
+                </div>
+                <div class="empty-state" style="padding: 28px; border-radius: 24px; background: ${isSuccess ? "rgba(15, 159, 110, 0.08)" : "rgba(220, 38, 38, 0.06)"};">
+                    <h2 style="margin-bottom: 12px; color: ${isSuccess ? "#0f9f6e" : "#dc2626"};">${isSuccess ? "Payment Successful" : finalResult.message === "Payment Cancelled" ? "Payment Cancelled" : "Payment Failed"}</h2>
+                    <p style="margin-bottom: 20px;">${finalResult.message}</p>
+
+                    <div class="detail-meta-grid" style="margin-bottom: 22px;">
+                        <div class="meta-item"><span class="meta-label">Product</span><span class="meta-value">${finalResult.productName}</span></div>
+                        <div class="meta-item"><span class="meta-label">Amount</span><span class="meta-value">${formatCurrency(finalResult.amount)}</span></div>
+                        ${hasOrderDetails ? `<div class="meta-item"><span class="meta-label">Order ID</span><span class="meta-value">${finalResult.orderId}</span></div>` : ""}
+                        ${finalResult.paymentId !== "-" ? `<div class="meta-item"><span class="meta-label">Payment ID</span><span class="meta-value">${finalResult.paymentId}</span></div>` : ""}
+                        <div class="meta-item"><span class="meta-label">Date</span><span class="meta-value">${new Date(finalResult.date).toLocaleString()}</span></div>
+                        ${finalResult.sellerName !== "-" ? `<div class="meta-item"><span class="meta-label">Seller</span><span class="meta-value">${finalResult.sellerName}</span></div>` : ""}
+                        <div class="meta-item"><span class="meta-label">Status</span><span class="meta-value">${finalResult.orderStatus || (isSuccess ? "CONFIRMED" : "PENDING")}</span></div>
+                    </div>
+
+                    <div class="button-row">
+                        ${isSuccess ? `<a href="/pages/my-orders.html" class="btn btn-primary">View My Orders</a>` : `<a href="/pages/product-detail.html?id=${new URLSearchParams(window.location.search).get('productId') || ''}" class="btn btn-primary">Retry Payment</a>`}
+                        <a href="/" class="btn btn-secondary">Back to Marketplace</a>
+                    </div>
+                </div>
+            `;
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            UI.renderHeader();
+            renderPaymentStatus();
+        });
+    </script>
+</body>
+</html>

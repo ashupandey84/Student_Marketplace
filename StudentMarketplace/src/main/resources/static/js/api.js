@@ -110,13 +110,12 @@ const UI = {
         const activeKey = document.body.dataset.page || "";
 
         const navItems = [
-            { key: "home", label: "Home", href: "/" },
-            { key: "browse", label: "Browse Products", href: "/" },
-            { key: "categories", label: "Categories", href: "/#categories" },
-            { key: "sell", label: "Sell Product", href: "/pages/add-product.html", auth: true },
+            { key: "home", label: "Browse", href: "/", auth: false },
             { key: "listings", label: "My Listings", href: "/pages/products.html", auth: true },
-            { key: "messages", label: "Messages", href: "/pages/chat.html", auth: true },
-            { key: "profile", label: "Profile", href: "/pages/profile.html", auth: true }
+            { key: "sell", label: "Sell", href: "/pages/add-product.html", auth: true },
+            { key: "orders", label: "Orders", href: "/pages/my-orders.html", auth: true },
+            { key: "sales", label: "Sales", href: "/pages/my-sales.html", auth: true },
+            { key: "messages", label: "Messages", href: "/pages/chat.html", auth: true }
         ];
 
         const visibleNavItems = navItems.filter((item) => !item.auth || isAuthenticated);
@@ -126,19 +125,22 @@ const UI = {
 
         const authActions = isAuthenticated
             ? `
-                <a href="/pages/profile.html" class="btn btn-secondary">Account</a>
-                <button class="btn btn-primary" type="button" onclick="Auth.logout()">Logout</button>
+                <a href="/pages/profile.html" class="nav-profile-chip" title="View Profile">
+                    <span class="nav-avatar-mini" id="navUserAvatar">P</span>
+                    <span>Profile</span>
+                </a>
+                <button class="btn btn-secondary btn-sm" type="button" onclick="Auth.logout()">Logout</button>
             `
             : `
-                <a href="/pages/login.html" class="btn btn-secondary">Login</a>
-                <a href="/pages/register.html" class="btn btn-primary">Register</a>
+                <a href="/pages/login.html" class="btn btn-secondary btn-sm">Login</a>
+                <a href="/pages/register.html" class="btn btn-primary btn-sm">Register</a>
             `;
 
         const searchMarkup = !isAuthPage ? `
             <form class="nav-search" onsubmit="return UI.handleHeaderSearch(event)">
                 <div class="search-input-wrap">
                     <span class="search-icon">⌕</span>
-                    <input class="search-input" name="q" type="search" placeholder="Search books, gadgets, furniture..." />
+                    <input class="search-input" name="q" type="search" placeholder="Search products..." />
                 </div>
             </form>
         ` : "";
@@ -151,6 +153,8 @@ const UI = {
                 </a>
                 <button class="mobile-menu-toggle" type="button" aria-expanded="false" aria-label="Toggle navigation" onclick="UI.toggleMobileMenu()">
                     <span></span>
+                    <span></span>
+                    <span></span>
                 </button>
                 <div class="nav-cluster">
                     ${searchMarkup}
@@ -159,6 +163,28 @@ const UI = {
                 </div>
             </nav>
         `;
+
+        if (isAuthenticated) {
+            UI.loadNavUserProfile();
+        }
+    },
+
+    loadNavUserProfile: async () => {
+        try {
+            const user = await API.get("/users/profile");
+            const avatar = document.getElementById("navUserAvatar");
+            if (avatar) {
+                if (user.profilePictureUrl) {
+                    avatar.style.backgroundImage = `url('${user.profilePictureUrl}')`;
+                    avatar.textContent = "";
+                } else {
+                    avatar.style.backgroundImage = "none";
+                    avatar.textContent = user.firstName ? user.firstName.charAt(0).toUpperCase() : "U";
+                }
+            }
+        } catch (e) {
+            // Silently swallow error if token expired or profile fetch failed
+        }
     },
 
     toggleMobileMenu: () => {

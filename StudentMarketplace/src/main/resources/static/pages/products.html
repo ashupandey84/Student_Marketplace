@@ -13,9 +13,9 @@
         <div class="container">
             <div class="page-header">
                 <div>
-                    <span class="eyebrow">Seller dashboard</span>
+                    <span class="eyebrow">Seller Dashboard</span>
                     <h1 class="spacer-top">Manage Your Listings</h1>
-                    <p class="spacer-top">Track active products, review sold items, and keep your campus inventory up to date without leaving the page.</p>
+                    <p class="spacer-top">Review, update, and manage your published campus products. Compact cards make it easy to manage your inventory.</p>
                 </div>
                 <a href="/pages/add-product.html" class="btn btn-success">+ Add New Product</a>
             </div>
@@ -23,8 +23,8 @@
             <section class="search-panel">
                 <div class="toolbar">
                     <div>
-                        <div class="card-header">Listings overview</div>
-                        <div class="toolbar-meta">Filter inventory by status and search by product title.</div>
+                        <div class="card-header" style="margin-bottom: 4px;">Listings Overview</div>
+                        <div class="toolbar-meta">Filter your items by status or search by keyword.</div>
                     </div>
                     <div class="listings-tabs">
                         <button class="tab-btn active" data-filter="available" type="button" onclick="filterListings('available', this)">Active (0)</button>
@@ -32,31 +32,33 @@
                         <button class="tab-btn" data-filter="all" type="button" onclick="filterListings('all', this)">All (0)</button>
                     </div>
                 </div>
-                <div class="filter-grid">
-                    <div class="form-group">
-                        <label for="listingSearch">Search listings</label>
+                <div class="filter-grid" style="margin-top: 14px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="listingSearch">Search Listings</label>
                         <div class="search-input-wrap">
                             <span class="search-icon">⌕</span>
-                            <input type="search" id="listingSearch" class="search-input" placeholder="Search by title or category">
+                            <input type="search" id="listingSearch" class="search-input" placeholder="Search by title, category, or location...">
                         </div>
                     </div>
                 </div>
             </section>
 
             <div id="listingsContainer" class="spacer-top">
-                <div class="empty-state">
-                    <p>Loading your listings...</p>
-                </div>
+                <div class="loading">Loading your listings...</div>
             </div>
         </div>
 
-        <div id="editModal" class="message-modal">
+        <!-- Edit Product Modal -->
+        <div id="editModal" class="message-modal" style="display: none;">
             <div class="message-modal-card">
-                <div class="card-header">Edit Product Listing</div>
+                <div class="card-header">
+                    <span>Edit Listing</span>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="closeEditModal()">✕</button>
+                </div>
                 <form id="editForm">
                     <input type="hidden" id="editProductId">
                     <div class="form-group">
-                        <label for="editTitle">Title</label>
+                        <label for="editTitle">Product Title</label>
                         <input type="text" id="editTitle" required>
                     </div>
                     <div class="form-group">
@@ -121,24 +123,31 @@
         let currentFilter = "available";
 
         function formatCurrency(value) {
-            return `Rs ${Number(value || 0).toFixed(2)}`;
+            return `Rs ${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
         }
 
         function formatDate(date) {
-            return date ? new Date(date).toLocaleDateString() : "N/A";
+            if (!date) return "N/A";
+            return new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
         }
 
         function normalizeCondition(value) {
-            return value ? value.replace(/-/g, " ") : "N/A";
+            if (!value) return "Used";
+            const val = value.replace(/-/g, " ");
+            return val.charAt(0).toUpperCase() + val.slice(1);
         }
 
         function updateCounts() {
             const availableCount = allListings.filter((product) => product.status === "available").length;
             const soldCount = allListings.filter((product) => product.status === "sold").length;
 
-            document.querySelector('[data-filter="available"]').textContent = `Active (${availableCount})`;
-            document.querySelector('[data-filter="sold"]').textContent = `Sold (${soldCount})`;
-            document.querySelector('[data-filter="all"]').textContent = `All (${allListings.length})`;
+            const activeBtn = document.querySelector('[data-filter="available"]');
+            const soldBtn = document.querySelector('[data-filter="sold"]');
+            const allBtn = document.querySelector('[data-filter="all"]');
+
+            if (activeBtn) activeBtn.textContent = `Active (${availableCount})`;
+            if (soldBtn) soldBtn.textContent = `Sold (${soldCount})`;
+            if (allBtn) allBtn.textContent = `All (${allListings.length})`;
         }
 
         function filterListings(filter, button) {
@@ -151,52 +160,48 @@
         }
 
         function buildListingCard(product) {
+            const primaryImage = UI.getPrimaryImageUrl(product.imageUrls);
+            const statusClass = (product.status || "available").toLowerCase();
+            const statusText = product.status || "available";
+
             return `
-                <article class="listing-item">
-                    <img src="${product.imageUrls?.[0] || "https://via.placeholder.com/400x400?text=No+Image"}" alt="${product.title}" class="listing-image">
-                    <div>
-                        <div class="listing-topline">
-                            <div>
-                                <h3 class="listing-title">${product.title}</h3>
-                                <p class="muted-text">${product.description || "No description available."}</p>
-                            </div>
-                            <span class="listing-status status-${product.status || "available"}">${product.status || "available"}</span>
+                <article class="my-listing-card" id="listing-card-${product.id}">
+                    <div class="my-listing-media">
+                        <img src="${primaryImage}" alt="${product.title}" onerror="this.src='https://via.placeholder.com/400x300?text=No+Image'">
+                        <span class="listing-status status-${statusClass} my-listing-status-badge">${statusText}</span>
+                    </div>
+                    <div class="my-listing-body">
+                        <div class="meta-pills" style="margin-bottom: 6px;">
+                            <span class="product-category">${product.category || "Other"}</span>
+                            <span class="condition-badge">${normalizeCondition(product.condition)}</span>
                         </div>
+                        <h3 class="my-listing-title clamp-2" title="${product.title}">${product.title}</h3>
+                        <div class="my-listing-price">${formatCurrency(product.price)}</div>
 
-                        <div class="listing-meta">
-                            <div class="meta-item">
-                                <span class="meta-label">Price</span>
-                                <span class="meta-value">${formatCurrency(product.price)}</span>
-                            </div>
-                            <div class="meta-item">
-                                <span class="meta-label">Category</span>
-                                <span class="meta-value">${product.category || "Other"}</span>
-                            </div>
-                            <div class="meta-item">
-                                <span class="meta-label">Condition</span>
-                                <span class="meta-value">${normalizeCondition(product.condition)}</span>
-                            </div>
-                        </div>
-
-                        <div class="listing-meta">
+                        <div class="my-listing-meta-grid">
                             <div class="meta-item">
                                 <span class="meta-label">Location</span>
-                                <span class="meta-value">${product.location || "Campus pickup"}</span>
+                                <span class="meta-value">${product.location || "Campus"}</span>
+                            </div>
+                            <div class="meta-item">
+                                <span class="meta-label">Posted</span>
+                                <span class="meta-value">${formatDate(product.createdAt)}</span>
                             </div>
                             <div class="meta-item">
                                 <span class="meta-label">Views</span>
                                 <span class="meta-value">${product.views || 0}</span>
                             </div>
                             <div class="meta-item">
-                                <span class="meta-label">Posted</span>
-                                <span class="meta-value">${formatDate(product.createdAt)}</span>
+                                <span class="meta-label">Negotiable</span>
+                                <span class="meta-value">${product.negotiable ? "Yes" : "No"}</span>
                             </div>
                         </div>
 
-                        <div class="listing-actions">
-                            <button class="action-btn btn-edit" type="button" onclick="editListing('${product.id}')">Edit</button>
-                            ${product.status === "available" ? `<button class="action-btn btn-mark-sold" type="button" onclick="markAsSold('${product.id}')">Mark Sold</button>` : ""}
-                            <button class="action-btn btn-delete" type="button" onclick="deleteListing('${product.id}')">Delete</button>
+                        <div class="my-listing-actions">
+                            <a href="/pages/product-detail.html?id=${product.id}" class="btn btn-secondary btn-sm">View Details</a>
+                            <button type="button" class="action-btn btn-edit" onclick="editListing('${product.id}')">Edit</button>
+                            ${product.status === "available" ? `<button type="button" class="action-btn btn-mark-sold" onclick="markAsSold('${product.id}')">Mark Sold</button>` : ""}
+                            <button type="button" class="action-btn btn-delete" onclick="deleteListing('${product.id}')">Delete</button>
                         </div>
                     </div>
                 </article>
@@ -215,7 +220,7 @@
 
             if (searchTerm) {
                 filtered = filtered.filter((product) => {
-                    const haystack = `${product.title || ""} ${product.category || ""}`.toLowerCase();
+                    const haystack = `${product.title || ""} ${product.category || ""} ${product.location || ""}`.toLowerCase();
                     return haystack.includes(searchTerm);
                 });
             }
@@ -224,30 +229,36 @@
             if (!filtered.length) {
                 container.innerHTML = `
                     <div class="empty-state">
-                        <h3>No ${currentFilter === "all" ? "" : currentFilter} listings found</h3>
-                        <p>Try another filter or create a new listing to start selling.</p>
-                        <a href="/pages/add-product.html" class="btn btn-primary">Create Listing</a>
+                        <h3>You haven't listed any products yet.</h3>
+                        <p>Publish textbook, electronics, or campus gear to start selling.</p>
+                        <a href="/pages/add-product.html" class="btn btn-primary">Add New Product</a>
                     </div>
                 `;
                 return;
             }
 
-            container.innerHTML = filtered.map(buildListingCard).join("");
+            container.innerHTML = `<div class="my-listings-grid">${filtered.map(buildListingCard).join("")}</div>`;
         }
 
         async function loadListings() {
+            const container = document.getElementById("listingsContainer");
+            UI.showSkeletonGrid(container, 3);
+
             try {
-                UI.showSkeletonGrid(document.getElementById("listingsContainer"), 4);
-                const userId = TokenManager.getUserId();
-                allListings = await API.get(`/products/seller/${userId}`);
+                try {
+                    allListings = await API.get("/products/my-listings");
+                } catch (e) {
+                    const userId = TokenManager.getUserId();
+                    allListings = await API.get(`/products/seller/${userId}`);
+                }
                 updateCounts();
                 renderListings();
             } catch (error) {
-                document.getElementById("listingsContainer").innerHTML = `
+                container.innerHTML = `
                     <div class="empty-state">
-                        <h3>Unable to load your listings</h3>
-                        <p>${error.message || "Please try again later."}</p>
-                        <button class="btn btn-secondary" type="button" onclick="loadListings()">Retry</button>
+                        <h3>You haven't listed any products yet.</h3>
+                        <p>${error.message || "Create a listing to start selling to students nearby."}</p>
+                        <a href="/pages/add-product.html" class="btn btn-primary">Add New Product</a>
                     </div>
                 `;
             }
@@ -288,14 +299,22 @@
         }
 
         async function deleteListing(productId) {
-            if (!confirm("Delete this listing? This action cannot be undone.")) {
+            const product = allListings.find((item) => item.id === productId);
+            const title = product ? `"${product.title}"` : "this listing";
+
+            const confirmed = confirm(`Are you sure you want to delete ${title}? This action cannot be undone.`);
+            if (!confirmed) {
                 return;
             }
 
             try {
                 await API.delete(`/products/${productId}`);
-                UI.showAlert("Listing deleted.", "success");
-                await loadListings();
+                UI.showAlert("Listing deleted successfully.", "success");
+
+                // Immediately update memory array & UI without requiring full page refresh
+                allListings = allListings.filter((item) => item.id !== productId);
+                updateCounts();
+                renderListings();
             } catch (error) {
                 UI.showAlert(error.message || "Failed to delete listing.", "error");
             }
@@ -320,12 +339,12 @@
                     .filter(Boolean);
 
                 const payload = {
-                    title: document.getElementById("editTitle").value,
-                    description: document.getElementById("editDescription").value,
+                    title: document.getElementById("editTitle").value.trim(),
+                    description: document.getElementById("editDescription").value.trim(),
                     price: parseFloat(document.getElementById("editPrice").value),
                     category: document.getElementById("editCategory").value,
                     condition: document.getElementById("editCondition").value,
-                    location: document.getElementById("editLocation").value,
+                    location: document.getElementById("editLocation").value.trim(),
                     imageUrls: imageUrls.length ? imageUrls : ["https://via.placeholder.com/400x400?text=No+Image"],
                     negotiable: document.getElementById("editNegotiable").checked
                 };

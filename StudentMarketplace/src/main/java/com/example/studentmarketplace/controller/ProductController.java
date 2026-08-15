@@ -36,6 +36,15 @@ public class ProductController {
         return ResponseEntity.status(HttpStatus.CREATED).body(productService.convertToResponse(product));
     }
 
+    @GetMapping("/my-listings")
+    public ResponseEntity<List<ProductResponse>> getMyListings(Authentication authentication) {
+        String userId = (String) authentication.getPrincipal();
+        List<Product> products = productService.getProductsBySeller(userId);
+        return ResponseEntity.ok(products.stream()
+                .map(productService::convertToResponse)
+                .collect(Collectors.toList()));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<ProductResponse> getProduct(@PathVariable String id) {
         Product product = productService.getProductById(id);

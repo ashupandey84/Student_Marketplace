@@ -6,42 +6,83 @@
     <title>Product Details - Student Marketplace</title>
     <link rel="stylesheet" href="/css/style.css">
 </head>
+
 <body data-page="product-detail">
+
     <header id="site-header"></header>
 
     <main class="page-shell">
         <div class="container">
-            <button class="btn btn-secondary" type="button" onclick="goBack()" style="margin-bottom: 20px;">← Back to Marketplace</button>
+
+            <button
+                class="btn btn-secondary"
+                type="button"
+                onclick="goBack()"
+                style="margin-bottom: 20px;"
+            >
+                ← Back to Marketplace
+            </button>
 
             <div id="productContainer">
-                <div class="loading">Loading product details...</div>
+                <div class="loading">
+                    Loading product details...
+                </div>
             </div>
 
-            <!-- Contact Modal -->
-            <div id="contactModal" class="message-modal" style="display: none;">
+            <!-- Contact Seller Modal -->
+            <div
+                id="contactModal"
+                class="message-modal"
+                style="display: none;"
+            >
                 <div class="message-modal-card">
-                    <div class="card-header">Contact Seller</div>
+
+                    <div class="card-header">
+                        Contact Seller
+                    </div>
+
                     <div id="contactContent">
                         <p>Loading...</p>
                     </div>
+
                 </div>
             </div>
+
         </div>
     </main>
 
+    <!-- Razorpay -->
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+    <!-- Existing API -->
     <script src="/js/api.js"></script>
+
     <script>
+
         const state = {
             product: null
         };
+
+        /* ================================
+           FORMAT CURRENCY
+        ================================= */
 
         function formatCurrency(value) {
             return `Rs ${Number(value || 0).toFixed(2)}`;
         }
 
+        /* ================================
+           FORMAT DATE
+        ================================= */
+
         function formatDate(dateString) {
-            if (!dateString) return "N/A";
+
+            if (!dateString) {
+                return "N/A";
+            }
+
             const date = new Date(dateString);
+
             return date.toLocaleDateString("en-US", {
                 year: "numeric",
                 month: "long",
@@ -49,571 +90,1793 @@
             });
         }
 
+        /* ================================
+           NORMALIZE CONDITION
+        ================================= */
+
         function normalizeCondition(value) {
-            if (!value) return "N/A";
-            return value.replace(/-/g, " ").charAt(0).toUpperCase() + value.replace(/-/g, " ").slice(1);
+
+            if (!value) {
+                return "N/A";
+            }
+
+            const normalized = value.replace(/-/g, " ");
+
+            return (
+                normalized.charAt(0).toUpperCase() +
+                normalized.slice(1)
+            );
         }
 
+        /* ================================
+           GET QUERY PARAMETER
+        ================================= */
+
         function getQueryParam(name) {
-            return new URLSearchParams(window.location.search).get(name) || "";
+
+            return (
+                new URLSearchParams(window.location.search)
+                    .get(name) || ""
+            );
         }
+
+        /* ================================
+           GO BACK
+        ================================= */
 
         function goBack() {
             window.history.back();
         }
 
+        /* ================================
+           CLOSE CONTACT MODAL
+        ================================= */
+
         function closeContactModal() {
-            document.getElementById("contactModal").style.display = "none";
+
+            const modal =
+                document.getElementById("contactModal");
+
+            if (modal) {
+                modal.style.display = "none";
+            }
         }
 
+        /* ================================
+           OPEN CONTACT MODAL
+        ================================= */
+
         function openContactModal() {
+
             if (!TokenManager.isAuthenticated()) {
-                UI.showAlert("Please log in to contact the seller.", "info");
-                setTimeout(() => UI.redirectTo("/pages/login.html"), 800);
+
+                UI.showAlert(
+                    "Please log in to contact the seller.",
+                    "info"
+                );
+
+                setTimeout(() => {
+
+                    UI.redirectTo(
+                        "/pages/login.html"
+                    );
+
+                }, 800);
+
                 return;
             }
 
-            if (TokenManager.getUserId() === state.product.sellerId) {
-                UI.showAlert("You cannot contact yourself.", "error");
+            if (
+                state.product &&
+                TokenManager.getUserId() ===
+                state.product.sellerId
+            ) {
+
+                UI.showAlert(
+                    "You cannot contact yourself.",
+                    "error"
+                );
+
                 return;
             }
 
-            document.getElementById("contactModal").style.display = "flex";
-            const modal = document.getElementById("contactModal");
+            const modal =
+                document.getElementById("contactModal");
+
+            if (!modal) {
+                return;
+            }
+
+            modal.style.display = "flex";
+
             modal.onclick = (e) => {
+
                 if (e.target === modal) {
                     closeContactModal();
                 }
+
             };
         }
 
+        /* ================================
+           PURCHASE PRODUCT
+        ================================= */
+
         async function purchaseProduct() {
+
             if (!TokenManager.isAuthenticated()) {
-                UI.showAlert("Please log in to purchase products.", "info");
-                setTimeout(() => UI.redirectTo("/pages/login.html"), 800);
+
+                UI.showAlert(
+                    "Please log in to purchase products.",
+                    "info"
+                );
+
+                setTimeout(() => {
+
+                    UI.redirectTo(
+                        "/pages/login.html"
+                    );
+
+                }, 800);
+
                 return;
             }
 
-            if (TokenManager.getUserId() === state.product.sellerId) {
-                UI.showAlert("You cannot purchase your own product.", "error");
+            if (!state.product) {
+
+                UI.showAlert(
+                    "Product information is not available.",
+                    "error"
+                );
+
                 return;
             }
 
-            if (state.product.status !== "available") {
-                UI.showAlert("This product is no longer available for purchase.", "error");
+            if (
+                TokenManager.getUserId() ===
+                state.product.sellerId
+            ) {
+
+                UI.showAlert(
+                    "You cannot purchase your own product.",
+                    "error"
+                );
+
                 return;
             }
+
+            if (
+                state.product.status !==
+                "available"
+            ) {
+
+                UI.showAlert(
+                    "This product is no longer available for purchase.",
+                    "error"
+                );
+
+                return;
+            }
+
+            const purchaseButton =
+                document.getElementById("purchaseButton");
 
             try {
-                const purchaseButton = document.getElementById("purchaseButton");
-                UI.setButtonLoading(purchaseButton, true, "Processing purchase...");
 
-                await API.post(`/products/${state.product.id}/purchase`, {});
-                UI.showAlert("Purchase completed successfully!", "success");
-                
-                setTimeout(() => {
-                    UI.redirectTo("/");
-                }, 1500);
-            } catch (error) {
-                UI.showAlert(error.message || "Failed to purchase product.", "error");
+                UI.setButtonLoading(
+                    purchaseButton,
+                    true,
+                    "Preparing checkout..."
+                );
+
+                const order = await API.post(
+                    "/payments/create-order",
+                    {
+                        productId: state.product.id
+                    }
+                );
+
+                if (!window.Razorpay) {
+
+                    UI.showAlert(
+                        "Razorpay checkout could not be loaded. Please try again.",
+                        "error"
+                    );
+
+                    UI.setButtonLoading(
+                        purchaseButton,
+                        false,
+                        "Buy Now"
+                    );
+
+                    return;
+                }
+
+                const payment =
+                    new window.Razorpay({
+
+                        key: order.keyId,
+
+                        amount: order.amount,
+
+                        currency: order.currency,
+
+                        name: "Student Marketplace",
+
+                        description:
+                            state.product.title,
+
+                        order_id:
+                            order.razorpayOrderId,
+
+                        handler: async function (response) {
+
+                            try {
+
+                                const verification =
+                                    await API.post(
+                                        "/payments/verify",
+                                        {
+                                            productId:
+                                                state.product.id,
+
+                                            razorpayOrderId:
+                                                response.razorpay_order_id,
+
+                                            razorpayPaymentId:
+                                                response.razorpay_payment_id,
+
+                                            razorpaySignature:
+                                                response.razorpay_signature
+                                        }
+                                    );
+
+                                const summary = {
+
+                                    status: "success",
+
+                                    message:
+                                        verification.message ||
+                                        "Payment Successful",
+
+                                    productName:
+                                        verification.productName,
+
+                                    amount:
+                                        verification.amount,
+
+                                    orderId:
+                                        verification.orderId,
+
+                                    paymentId:
+                                        verification.paymentId,
+
+                                    sellerName:
+                                        verification.sellerName,
+
+                                    orderStatus:
+                                        verification.orderStatus,
+
+                                    date:
+                                        new Date().toISOString()
+                                };
+
+                                localStorage.setItem(
+                                    "lastPaymentResult",
+                                    JSON.stringify(summary)
+                                );
+
+                                window.location.href =
+                                    `/pages/payment-status.html?status=success&productId=${encodeURIComponent(
+                                        state.product.id
+                                    )}`;
+
+                            }
+
+                            catch (error) {
+
+                                const failure = {
+
+                                    status: "failed",
+
+                                    message:
+                                        error.message ||
+                                        "Payment verification failed.",
+
+                                    productName:
+                                        state.product.title,
+
+                                    amount:
+                                        state.product.price,
+
+                                    orderId:
+                                        order.orderId,
+
+                                    date:
+                                        new Date().toISOString()
+                                };
+
+                                localStorage.setItem(
+                                    "lastPaymentResult",
+                                    JSON.stringify(failure)
+                                );
+
+                                window.location.href =
+                                    `/pages/payment-status.html?status=failed&productId=${encodeURIComponent(
+                                        state.product.id
+                                    )}`;
+                            }
+
+                        },
+
+                        theme: {
+                            color: "#2563eb"
+                        },
+
+                        modal: {
+
+                            ondismiss: function () {
+
+                                const cancellation = {
+
+                                    status: "cancelled",
+
+                                    message:
+                                        "Payment Cancelled",
+
+                                    productName:
+                                        state.product.title,
+
+                                    amount:
+                                        state.product.price,
+
+                                    orderId:
+                                        order.orderId,
+
+                                    date:
+                                        new Date().toISOString()
+                                };
+
+                                localStorage.setItem(
+                                    "lastPaymentResult",
+                                    JSON.stringify(
+                                        cancellation
+                                    )
+                                );
+
+                                window.location.href =
+                                    `/pages/payment-status.html?status=cancelled&productId=${encodeURIComponent(
+                                        state.product.id
+                                    )}`;
+                            }
+                        }
+
+                    });
+
+                payment.open();
+
+                UI.setButtonLoading(
+                    purchaseButton,
+                    false,
+                    "Buy Now"
+                );
+
+            }
+
+            catch (error) {
+
+                UI.showAlert(
+                    error.message ||
+                    "Failed to purchase product.",
+                    "error"
+                );
+
+                UI.setButtonLoading(
+                    purchaseButton,
+                    false,
+                    "Buy Now"
+                );
             }
         }
 
+        /* ================================
+           RENDER PRODUCT DETAILS
+        ================================= */
+
         function renderProductDetail(product) {
-            const imageGallery = product.imageUrls && product.imageUrls.length > 0
+
+            const imageGallery =
+                product.imageUrls &&
+                product.imageUrls.length > 0
+
                 ? `
+
                     <div class="product-gallery">
+
                         <div class="gallery-main">
-                            <img id="mainImage" src="${product.imageUrls[0]}" alt="${product.title}" class="gallery-image">
+
+                            <img
+                                id="mainImage"
+                                src="${product.imageUrls[0]}"
+                                alt="${product.title}"
+                                class="gallery-image"
+                            >
+
                         </div>
-                        ${product.imageUrls.length > 1 ? `
-                            <div class="gallery-thumbnails">
-                                ${product.imageUrls.map((url, idx) => `
-                                    <img src="${url}" alt="Image ${idx + 1}" class="thumbnail" onclick="document.getElementById('mainImage').src='${url}'">
-                                `).join("")}
-                            </div>
-                        ` : ""}
+
+                        ${
+                            product.imageUrls.length > 1
+
+                            ? `
+
+                                <div class="gallery-thumbnails">
+
+                                    ${product.imageUrls
+                                        .map(
+                                            (url, idx) => `
+
+                                                <img
+                                                    src="${url}"
+                                                    alt="Image ${idx + 1}"
+                                                    class="thumbnail"
+                                                    onclick="
+                                                        document.getElementById('mainImage').src='${url}'
+                                                    "
+                                                >
+
+                                            `
+                                        )
+                                        .join("")
+                                    }
+
+                                </div>
+
+                            `
+
+                            : ""
+                        }
+
                     </div>
+
                 `
-                : `<div class="product-gallery"><img src="https://via.placeholder.com/640x480?text=No+Image" alt="No image available" class="gallery-image"></div>`;
 
-            const actionButtons = product.status !== "available"
-                ? `<div class="status-badge status-${product.status}">${product.status.toUpperCase()}</div>`
-                : TokenManager.getUserId() === product.sellerId
-                    ? `<div class="info-box"><p>This is your product.</p></div>`
-                    : `
-                        <div class="action-buttons">
-                            <button class="btn btn-primary" id="purchaseButton" type="button" onclick="purchaseProduct()">Buy Now</button>
-                            <button class="btn btn-secondary" type="button" onclick="openContactModal()">Contact Seller</button>
-                        </div>
-                    `;
+                : `
 
-            const negotiableInfo = product.negotiable
-                ? `<div class="info-box"><strong>Price is negotiable</strong> - Contact the seller to discuss.</div>`
+                    <div class="product-gallery">
+
+                        <img
+                            src="https://via.placeholder.com/640x480?text=No+Image"
+                            alt="No image available"
+                            class="gallery-image"
+                        >
+
+                    </div>
+
+                `;
+
+            const actionButtons =
+
+                product.status !== "available"
+
+                ? `
+
+                    <div class="status-badge status-${product.status}">
+                        ${product.status.toUpperCase()}
+                    </div>
+
+                `
+
+                : TokenManager.getUserId() ===
+                  product.sellerId
+
+                ? `
+
+                    <div class="info-box">
+
+                        <p>
+                            This is your product.
+                        </p>
+
+                    </div>
+
+                `
+
+                : `
+
+                    <div class="action-buttons">
+
+                        <button
+                            class="btn btn-primary"
+                            id="purchaseButton"
+                            type="button"
+                            onclick="purchaseProduct()"
+                        >
+                            Buy Now
+                        </button>
+
+                        <button
+                            class="btn btn-secondary"
+                            type="button"
+                            onclick="openContactModal()"
+                        >
+                            Contact Seller
+                        </button>
+
+                    </div>
+
+                `;
+
+            const negotiableInfo =
+
+                product.negotiable
+
+                ? `
+
+                    <div class="info-box">
+
+                        <strong>
+                            Price is negotiable
+                        </strong>
+
+                        -
+                        Contact the seller to discuss.
+
+                    </div>
+
+                `
+
                 : "";
 
             const html = `
+
                 <div class="product-detail-layout">
+
                     <section class="product-gallery-section">
+
                         ${imageGallery}
+
                     </section>
 
                     <section class="product-details-section">
+
                         <div class="product-header">
-                            <span class="eyebrow">${product.category || "Other"}</span>
-                            <h1 class="product-title">${product.title}</h1>
+
+                            <span class="eyebrow">
+                                ${product.category || "Other"}
+                            </span>
+
+                            <h1 class="product-title">
+                                ${product.title}
+                            </h1>
+
                             <div class="product-meta">
-                                <span class="meta-item">Condition: <strong>${normalizeCondition(product.condition)}</strong></span>
-                                ${product.location ? `<span class="meta-item">Location: <strong>${product.location}</strong></span>` : ""}
-                                <span class="meta-item">Posted: <strong>${formatDate(product.createdAt)}</strong></span>
+
+                                <span class="meta-item">
+
+                                    Condition:
+
+                                    <strong>
+                                        ${normalizeCondition(
+                                            product.condition
+                                        )}
+                                    </strong>
+
+                                </span>
+
+                                ${
+                                    product.location
+
+                                    ? `
+
+                                        <span class="meta-item">
+
+                                            Location:
+
+                                            <strong>
+                                                ${product.location}
+                                            </strong>
+
+                                        </span>
+
+                                    `
+
+                                    : ""
+                                }
+
+                                <span class="meta-item">
+
+                                    Posted:
+
+                                    <strong>
+                                        ${formatDate(
+                                            product.createdAt
+                                        )}
+                                    </strong>
+
+                                </span>
+
                             </div>
+
                         </div>
 
                         <div class="product-price-section">
-                            <div class="price">${formatCurrency(product.price)}</div>
+
+                            <div class="price">
+
+                                ${formatCurrency(
+                                    product.price
+                                )}
+
+                            </div>
+
                             ${negotiableInfo}
+
                         </div>
 
                         <div class="product-description">
-                            <h3>About this item</h3>
-                            <p>${product.description || "No description provided."}</p>
+
+                            <h3>
+                                About this item
+                            </h3>
+
+                            <p>
+                                ${
+                                    product.description ||
+                                    "No description provided."
+                                }
+                            </p>
+
                         </div>
 
                         <div class="product-engagement">
-                            <span class="engagement-stat">👁️ ${product.views} views</span>
-                            <span class="engagement-stat">❤️ ${product.favorites} favorites</span>
+
+                            <span class="engagement-stat">
+
+                                👁️
+                                ${product.views || 0}
+                                views
+
+                            </span>
+
+                            <span class="engagement-stat">
+
+                                ❤️
+                                ${product.favorites || 0}
+                                favorites
+
+                            </span>
+
                         </div>
 
                         ${actionButtons}
 
                         <section class="seller-info-box">
-                            <h3>Seller Information</h3>
+
+                            <h3>
+                                Seller Information
+                            </h3>
+
                             <div class="seller-card">
+
                                 <div>
-                                    <strong>${product.sellerName || "Unknown Seller"}</strong>
-                                    <div class="seller-rating">⭐ ${product.sellerRating ? product.sellerRating.toFixed(1) : "N/A"} rating</div>
+
+                                    <strong>
+                                        ${
+                                            product.sellerName ||
+                                            "Unknown Seller"
+                                        }
+                                    </strong>
+
+                                    <div class="seller-rating">
+
+                                        ⭐
+
+                                        ${
+                                            product.sellerRating
+                                                ? product.sellerRating.toFixed(
+                                                      1
+                                                  )
+                                                : "N/A"
+                                        }
+
+                                        rating
+
+                                    </div>
+
                                 </div>
-                                ${TokenManager.getUserId() !== product.sellerId ? `
-                                    <button class="btn btn-secondary" type="button" onclick="openContactModal()">Message Seller</button>
-                                ` : ""}
+
+                                ${
+                                    TokenManager.getUserId() !==
+                                    product.sellerId
+
+                                    ? `
+
+                                        <button
+                                            class="btn btn-secondary"
+                                            type="button"
+                                            onclick="openContactModal()"
+                                        >
+                                            Message Seller
+                                        </button>
+
+                                    `
+
+                                    : ""
+                                }
+
                             </div>
+
                         </section>
+
                     </section>
+
                 </div>
+
             `;
 
-            document.getElementById("productContainer").innerHTML = html;
+            document.getElementById(
+                "productContainer"
+            ).innerHTML = html;
         }
+
+        /* ================================
+           ERROR STATE
+        ================================= */
 
         function renderErrorState(message) {
-            document.getElementById("productContainer").innerHTML = `
+
+            document.getElementById(
+                "productContainer"
+            ).innerHTML = `
+
                 <div class="empty-state">
-                    <h3>Product Not Found</h3>
-                    <p>${message}</p>
-                    <button class="btn btn-secondary" type="button" onclick="window.location.href = '/'">Return to Marketplace</button>
+
+                    <h3>
+                        Product Not Found
+                    </h3>
+
+                    <p>
+                        ${message}
+                    </p>
+
+                    <button
+                        class="btn btn-secondary"
+                        type="button"
+                        onclick="
+                            window.location.href = '/'
+                        "
+                    >
+                        Return to Marketplace
+                    </button>
+
                 </div>
+
             `;
         }
 
+        /* ================================
+           LOAD PRODUCT
+        ================================= */
+
         async function loadProductDetail() {
-            const productId = getQueryParam("id");
+
+            const productId =
+                getQueryParam("id");
 
             if (!productId) {
-                renderErrorState("No product ID provided.");
+
+                renderErrorState(
+                    "No product ID provided."
+                );
+
                 return;
             }
 
             try {
-                const product = await API.get(`/products/${productId}`);
+
+                const product =
+                    await API.get(
+                        `/products/${productId}`
+                    );
+
                 state.product = product;
-                document.title = `${product.title} - Student Marketplace`;
+
+                document.title =
+                    `${product.title} - Student Marketplace`;
+
                 renderProductDetail(product);
 
-                // Prepare contact modal
-                const contactContent = document.getElementById("contactContent");
+                const contactContent =
+                    document.getElementById(
+                        "contactContent"
+                    );
+
                 contactContent.innerHTML = `
-                    <form id="contactForm" onsubmit="sendMessage(event)">
+
+                    <form
+                        id="contactForm"
+                        onsubmit="sendMessage(event)"
+                    >
+
                         <div class="form-group">
-                            <label for="messageText">Your Message</label>
-                            <textarea id="messageText" class="form-control" placeholder="Type your message here..." required style="width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-family: inherit;"></textarea>
+
+                            <label
+                                for="messageText"
+                            >
+                                Your Message
+                            </label>
+
+                            <textarea
+                                id="messageText"
+                                class="form-control"
+                                placeholder="Type your message here..."
+                                required
+                            ></textarea>
+
                         </div>
+
                         <div class="modal-actions">
-                            <button type="button" class="btn btn-secondary" onclick="closeContactModal()">Cancel</button>
-                            <button type="submit" class="btn btn-primary">Send Message</button>
+
+                            <button
+                                type="button"
+                                class="btn btn-secondary"
+                                onclick="closeContactModal()"
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                type="submit"
+                                class="btn btn-primary"
+                            >
+                                Send Message
+                            </button>
+
                         </div>
+
                     </form>
+
                 `;
-            } catch (error) {
-                if (error.message && error.message.includes("404")) {
-                    renderErrorState("This product no longer exists or has been removed.");
-                } else {
-                    renderErrorState(error.message || "Failed to load product details. Please try again.");
+            }
+
+            catch (error) {
+
+                if (
+                    error.message &&
+                    error.message.includes("404")
+                ) {
+
+                    renderErrorState(
+                        "This product no longer exists or has been removed."
+                    );
+
+                }
+
+                else {
+
+                    renderErrorState(
+                        error.message ||
+                        "Failed to load product details. Please try again."
+                    );
+
                 }
             }
         }
 
+        /* ================================
+           SEND MESSAGE
+        ================================= */
+
         async function sendMessage(event) {
+
             event.preventDefault();
 
             if (!TokenManager.isAuthenticated()) {
-                UI.showAlert("Please log in to send messages.", "info");
+
+                UI.showAlert(
+                    "Please log in to send messages.",
+                    "info"
+                );
+
                 return;
             }
 
-            const messageText = document.getElementById("messageText").value.trim();
+            const messageText =
+                document
+                    .getElementById(
+                        "messageText"
+                    )
+                    .value
+                    .trim();
+
             if (!messageText) {
-                UI.showAlert("Please enter a message.", "error");
+
+                UI.showAlert(
+                    "Please enter a message.",
+                    "error"
+                );
+
                 return;
             }
 
             try {
-                const submitButton = event.target.querySelector('button[type="submit"]');
-                UI.setButtonLoading(submitButton, true, "Sending...");
 
-                await API.post("/messages", {
-                    receiverId: state.product.sellerId,
-                    content: messageText,
-                    productId: state.product.id
-                });
+                const submitButton =
+                    event.target.querySelector(
+                        'button[type="submit"]'
+                    );
 
-                UI.showAlert("Message sent successfully!", "success");
+                UI.setButtonLoading(
+                    submitButton,
+                    true,
+                    "Sending..."
+                );
+
+                await API.post(
+                    "/messages/send",
+                    {
+                        receiverId:
+                            state.product.sellerId,
+
+                        content:
+                            messageText,
+
+                        productId:
+                            state.product.id
+                    }
+                );
+
+                UI.showAlert(
+                    "Message sent successfully!",
+                    "success"
+                );
+
                 closeContactModal();
-                document.getElementById("messageText").value = "";
-            } catch (error) {
-                UI.showAlert(error.message || "Failed to send message.", "error");
+
+                document.getElementById(
+                    "messageText"
+                ).value = "";
+
             }
+
+            catch (error) {
+
+                UI.showAlert(
+                    error.message ||
+                    "Failed to send message.",
+                    "error"
+                );
+
+            }
+
         }
 
-        // Initialize on page load
-        document.addEventListener("DOMContentLoaded", async () => {
-            UI.renderHeader();
-            await loadProductDetail();
-        });
+        /* ================================
+           INITIALIZE PAGE
+        ================================= */
 
-        // Close modal when clicking outside
-        window.onclick = (event) => {
-            const modal = document.getElementById("contactModal");
-            if (event.target === modal) {
-                closeContactModal();
+        document.addEventListener(
+            "DOMContentLoaded",
+            async () => {
+
+                UI.renderHeader();
+
+                await loadProductDetail();
+
             }
+        );
+
+        /* ================================
+           CLOSE MODAL OUTSIDE CLICK
+        ================================= */
+
+        window.onclick = (event) => {
+
+            const modal =
+                document.getElementById(
+                    "contactModal"
+                );
+
+            if (
+                event.target === modal
+            ) {
+
+                closeContactModal();
+
+            }
+
         };
+
     </script>
 
     <style>
+
+        /* ==========================================
+           PRODUCT DETAIL LAYOUT
+        =========================================== */
+
         .product-detail-layout {
+
             display: grid;
-            grid-template-columns: 1fr 1fr;
+
+            grid-template-columns:
+                1.1fr 1fr;
+
             gap: 40px;
+
             margin-top: 30px;
         }
 
+
         .product-gallery-section {
+
             display: flex;
+
             flex-direction: column;
+
+            align-items: center;
         }
+
+
+        /* ==========================================
+           PRODUCT GALLERY
+        =========================================== */
 
         .product-gallery {
+
             display: flex;
+
             flex-direction: column;
-            gap: 15px;
+
+            gap: 12px;
+
+            width: 100%;
+
+            align-items: center;
+
+            border-radius:
+                var(--radius-lg);
+
+            overflow: hidden;
+
+            background:
+                var(--surface-strong);
+
+            border:
+                1px solid
+                rgba(255, 255, 255, 0.65);
+
+            padding: 12px;
+
+            box-sizing: border-box;
         }
+
+
+        /*
+         * CHANGED:
+         * Image container is now smaller and narrower.
+         */
 
         .gallery-main {
-            width: 100%;
-            background: #f5f5f5;
-            border-radius: 8px;
+
+            width: 82%;
+
+            max-width: 560px;
+
+            margin: 0 auto;
+
+            background:
+                linear-gradient(
+                    135deg,
+                    rgba(37, 99, 235, 0.08),
+                    rgba(14, 165, 233, 0.06)
+                );
+
+            border-radius:
+                var(--radius-md);
+
             overflow: hidden;
+
+            aspect-ratio: 4 / 5;
         }
 
+
         .gallery-image {
+
             width: 100%;
-            height: auto;
-            max-height: 600px;
+
+            height: 100%;
+
             object-fit: contain;
+
             display: block;
         }
 
+
+        /* ==========================================
+           THUMBNAILS
+        =========================================== */
+
         .gallery-thumbnails {
+
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
-            gap: 10px;
+
+            grid-template-columns:
+                repeat(
+                    auto-fill,
+                    minmax(80px, 1fr)
+                );
+
+            gap: 8px;
+
+            width: 82%;
+
+            max-width: 560px;
         }
+
 
         .thumbnail {
+
             width: 100%;
+
             height: 80px;
+
             object-fit: cover;
-            border-radius: 4px;
+
+            border-radius:
+                var(--radius-sm);
+
             cursor: pointer;
-            border: 2px solid transparent;
-            transition: border-color 0.2s;
+
+            border:
+                2px solid transparent;
+
+            transition:
+                border-color
+                var(--transition),
+
+                box-shadow
+                var(--transition);
+
+            background:
+                rgba(255, 255, 255, 0.8);
         }
+
 
         .thumbnail:hover {
-            border-color: #007bff;
+
+            border-color:
+                var(--primary);
+
+            box-shadow:
+                0 4px 12px
+                rgba(37, 99, 235, 0.12);
         }
+
+
+        /* ==========================================
+           PRODUCT DETAILS
+        =========================================== */
 
         .product-details-section {
+
             display: flex;
+
             flex-direction: column;
-            gap: 25px;
+
+            gap: 20px;
         }
+
 
         .product-header {
+
             display: flex;
+
             flex-direction: column;
-            gap: 10px;
+
+            gap: 12px;
         }
+
 
         .product-title {
-            font-size: 28px;
-            font-weight: 600;
+
+            font-size: 1.8rem;
+
+            font-weight: 800;
+
             margin: 0;
+
             line-height: 1.3;
+
+            color: var(--text);
+
+            font-family:
+                var(--font-display);
         }
+
 
         .product-meta {
+
             display: flex;
+
             flex-wrap: wrap;
-            gap: 20px;
-            margin-top: 10px;
-            font-size: 14px;
-            color: #666;
+
+            gap: 16px;
+
+            font-size: 0.9rem;
+
+            color: var(--text-muted);
         }
 
-        .meta-item {
-            display: flex;
-            gap: 5px;
-        }
 
         .product-price-section {
-            border-top: 1px solid #eee;
-            border-bottom: 1px solid #eee;
-            padding: 20px 0;
+
+            border-top:
+                1px solid
+                rgba(15, 23, 42, 0.1);
+
+            border-bottom:
+                1px solid
+                rgba(15, 23, 42, 0.1);
+
+            padding: 16px 0;
         }
+
 
         .price {
-            font-size: 36px;
-            font-weight: 700;
-            color: #28a745;
+
+            font-size: 1.8rem;
+
+            font-weight: 800;
+
+            color: var(--primary);
+
+            font-family:
+                var(--font-display);
         }
+
 
         .product-description {
+
             display: flex;
+
             flex-direction: column;
+
             gap: 10px;
         }
+
 
         .product-description h3 {
+
             margin: 0;
-            font-size: 16px;
-            font-weight: 600;
+
+            font-size: 1rem;
+
+            font-weight: 800;
+
+            color: var(--text);
+
+            font-family:
+                var(--font-display);
         }
+
 
         .product-description p {
+
             margin: 0;
+
             line-height: 1.6;
-            color: #555;
+
+            color: var(--text-soft);
+
+            font-size: 0.95rem;
         }
+
 
         .product-engagement {
+
             display: flex;
+
             gap: 20px;
-            font-size: 14px;
-            color: #666;
+
+            font-size: 0.9rem;
+
+            color: var(--text-muted);
         }
+
 
         .engagement-stat {
+
             display: flex;
+
             align-items: center;
-            gap: 5px;
+
+            gap: 6px;
         }
+
+
+        /* ==========================================
+           ACTION BUTTONS
+        =========================================== */
 
         .action-buttons {
+
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
+
+            grid-template-columns:
+                1fr 1fr;
+
+            gap: 12px;
         }
+
 
         .action-buttons .btn {
-            padding: 12px 20px;
-            font-size: 16px;
+
+            min-height: 48px;
+
+            padding: 0 20px;
         }
+
+
+        /* ==========================================
+           STATUS
+        =========================================== */
 
         .status-badge {
-            padding: 15px;
-            border-radius: 8px;
+
+            padding: 16px;
+
+            border-radius:
+                var(--radius-lg);
+
             text-align: center;
-            font-weight: 600;
+
+            font-weight: 800;
+
             color: white;
+
+            font-size: 0.95rem;
         }
+
 
         .status-badge.status-sold {
-            background-color: #dc3545;
+
+            background:
+                linear-gradient(
+                    135deg,
+                    #ef4444,
+                    #dc2626
+                );
+
+            box-shadow:
+                0 12px 24px
+                rgba(220, 38, 38, 0.2);
         }
+
 
         .status-badge.status-pending {
-            background-color: #ffc107;
-            color: #333;
+
+            background-color:
+                #ffc107;
+
+            color:
+                #333;
         }
+
+
+        /* ==========================================
+           INFO BOX
+        =========================================== */
 
         .info-box {
-            padding: 15px;
-            background-color: #e7f3ff;
-            border-left: 4px solid #2196F3;
-            border-radius: 4px;
+
+            padding: 14px 16px;
+
+            background:
+                rgba(37, 99, 235, 0.08);
+
+            border-left:
+                4px solid
+                var(--primary);
+
+            border-radius:
+                var(--radius-md);
+
+            color:
+                var(--primary);
+
+            font-size: 0.95rem;
         }
+
 
         .info-box p {
+
             margin: 0;
-            color: #0c5aa0;
+
+            color:
+                var(--primary);
         }
 
+
         .info-box strong {
+
             font-weight: 600;
         }
 
+
+        /* ==========================================
+           SELLER
+        =========================================== */
+
         .seller-info-box {
-            border-top: 1px solid #eee;
+
+            border-top:
+                1px solid
+                rgba(15, 23, 42, 0.08);
+
             padding-top: 20px;
         }
 
+
         .seller-info-box h3 {
-            margin: 0 0 15px 0;
-            font-size: 16px;
-            font-weight: 600;
+
+            margin:
+                0 0 14px 0;
+
+            font-size: 1rem;
+
+            font-weight: 800;
+
+            color: var(--text);
+
+            font-family:
+                var(--font-display);
         }
+
 
         .seller-card {
+
             display: flex;
-            justify-content: space-between;
+
+            justify-content:
+                space-between;
+
             align-items: center;
-            padding: 15px;
-            background-color: #f9f9f9;
-            border-radius: 8px;
+
+            padding: 16px;
+
+            background:
+                var(--primary-soft);
+
+            border-radius:
+                var(--radius-lg);
+
+            border:
+                1px solid
+                rgba(37, 99, 235, 0.12);
         }
+
 
         .seller-card div {
+
             display: flex;
+
             flex-direction: column;
+
+            gap: 4px;
         }
+
 
         .seller-card strong {
-            font-size: 16px;
-            margin-bottom: 5px;
+
+            font-size: 1rem;
+
+            color: var(--text);
+
+            font-weight: 800;
         }
+
 
         .seller-rating {
-            font-size: 14px;
-            color: #666;
+
+            font-size: 0.9rem;
+
+            color:
+                var(--text-muted);
         }
+
 
         .seller-card .btn {
-            padding: 8px 16px;
-            font-size: 14px;
-            min-width: 150px;
+
+            min-height: 42px;
+
+            padding: 0 16px;
+
+            font-size: 0.9rem;
         }
 
-        @media (max-width: 768px) {
-            .product-detail-layout {
-                grid-template-columns: 1fr;
-                gap: 20px;
-            }
 
-            .product-title {
-                font-size: 22px;
-            }
-
-            .price {
-                font-size: 28px;
-            }
-
-            .action-buttons {
-                grid-template-columns: 1fr;
-            }
-
-            .seller-card {
-                flex-direction: column;
-                gap: 15px;
-            }
-
-            .seller-card .btn {
-                width: 100%;
-            }
-        }
+        /* ==========================================
+           MESSAGE MODAL
+        =========================================== */
 
         .message-modal {
+
             position: fixed;
+
             top: 0;
+
             left: 0;
+
             width: 100%;
+
             height: 100%;
-            background: rgba(0, 0, 0, 0.5);
+
+            background:
+                rgba(0, 0, 0, 0.5);
+
             display: flex;
+
             align-items: center;
+
             justify-content: center;
+
             z-index: 1000;
         }
 
+
         .message-modal-card {
+
             background: white;
+
             border-radius: 8px;
+
             padding: 30px;
+
             max-width: 500px;
+
             width: 90%;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+
+            box-shadow:
+                0 4px 6px
+                rgba(0, 0, 0, 0.1);
         }
 
+
         .message-modal-card .card-header {
-            margin: 0 0 20px 0;
+
+            margin:
+                0 0 20px 0;
+
             font-size: 20px;
+
             font-weight: 600;
         }
 
+
         .form-control {
+
             width: 100%;
+
             padding: 10px;
-            border: 1px solid #ddd;
+
+            border:
+                1px solid #ddd;
+
             border-radius: 4px;
+
             font-family: inherit;
+
             resize: vertical;
+
             min-height: 120px;
+
+            box-sizing: border-box;
         }
+
 
         .form-control:focus {
+
             outline: none;
-            border-color: #007bff;
-            box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
+
+            border-color:
+                #007bff;
+
+            box-shadow:
+                0 0 0 3px
+                rgba(0, 123, 255, 0.1);
         }
 
+
         .form-group {
+
             margin-bottom: 15px;
         }
 
+
         .form-group label {
+
             display: block;
+
             margin-bottom: 5px;
+
             font-weight: 600;
+
             font-size: 14px;
         }
 
+
         .modal-actions {
+
             display: grid;
-            grid-template-columns: 1fr 1fr;
+
+            grid-template-columns:
+                1fr 1fr;
+
             gap: 10px;
+
             margin-top: 20px;
         }
 
+
         .modal-actions .btn {
+
             padding: 10px 20px;
         }
 
-        @media (max-width: 480px) {
-            .message-modal-card {
-                max-width: 95%;
-                padding: 20px;
+
+        /* ==========================================
+           TABLET / SMALL DESKTOP
+        =========================================== */
+
+        @media (max-width: 1080px) {
+
+            .product-detail-layout {
+
+                grid-template-columns:
+                    1fr;
+
+                gap: 28px;
+            }
+
+
+            .product-title {
+
+                font-size: 1.6rem;
+            }
+
+
+            .price {
+
+                font-size: 1.6rem;
+            }
+
+
+            .action-buttons {
+
+                grid-template-columns:
+                    1fr;
+            }
+
+
+            .seller-card {
+
+                flex-direction: column;
+
+                gap: 12px;
+
+                text-align: center;
+            }
+
+
+            .seller-card .btn {
+
+                width: 100%;
+            }
+
+
+            .gallery-main {
+
+                width: 75%;
+
+                max-width: 520px;
+            }
+
+
+            .gallery-thumbnails {
+
+                width: 75%;
+
+                max-width: 520px;
             }
         }
+
+
+        /* ==========================================
+           MOBILE
+        =========================================== */
+
+        @media (max-width: 768px) {
+
+            .product-detail-layout {
+
+                gap: 20px;
+            }
+
+
+            .product-title {
+
+                font-size: 1.4rem;
+            }
+
+
+            .price {
+
+                font-size: 1.4rem;
+            }
+
+
+            .gallery-main {
+
+                width: 88%;
+
+                max-width: 450px;
+
+                aspect-ratio: 4 / 5;
+            }
+
+
+            .gallery-thumbnails {
+
+                width: 88%;
+
+                max-width: 450px;
+
+                grid-template-columns:
+                    repeat(4, 1fr);
+            }
+        }
+
+
+        /* ==========================================
+           SMALL MOBILE
+        =========================================== */
+
+        @media (max-width: 480px) {
+
+            .gallery-main {
+
+                width: 100%;
+
+                max-width: none;
+            }
+
+
+            .gallery-thumbnails {
+
+                width: 100%;
+
+                max-width: none;
+            }
+
+
+            .message-modal-card {
+
+                max-width: 95%;
+
+                padding: 20px;
+            }
+
+
+            .modal-actions {
+
+                grid-template-columns:
+                    1fr;
+            }
+
+        }
+
     </style>
+
 </body>
 </html>

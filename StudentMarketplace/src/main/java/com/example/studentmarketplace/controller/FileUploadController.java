@@ -50,6 +50,25 @@ public class FileUploadController {
             Path filePath = uploadPath.resolve(newFilename);
             Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
 
+            // Also copy to target/classes/static/uploads and ./uploads if available for immediate static serving
+            try {
+                Path rootUploadPath = Paths.get("uploads/");
+                if (!Files.exists(rootUploadPath)) {
+                    Files.createDirectories(rootUploadPath);
+                }
+                Files.copy(filePath, rootUploadPath.resolve(newFilename), StandardCopyOption.REPLACE_EXISTING);
+
+                Path targetUploadPath = Paths.get("target/classes/static/uploads/");
+                if (Files.exists(targetUploadPath.getParent())) {
+                    if (!Files.exists(targetUploadPath)) {
+                        Files.createDirectories(targetUploadPath);
+                    }
+                    Files.copy(filePath, targetUploadPath.resolve(newFilename), StandardCopyOption.REPLACE_EXISTING);
+                }
+            } catch (Exception e) {
+                log.warn("Secondary upload sync warning: {}", e.getMessage());
+            }
+
             log.info("File uploaded successfully: {}", newFilename);
 
             String fileUrl = "/uploads/" + newFilename;

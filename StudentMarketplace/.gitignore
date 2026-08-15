@@ -33,3 +33,15 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Local secrets / credentials
+**/secrets.*
+**/*.local.properties
+
+# Razorpay / app local config
+application-local.properties
